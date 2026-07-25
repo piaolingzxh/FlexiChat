@@ -1,0 +1,470 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlexiChat - AI Assistant</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Markdown rendering libraries (local) -->
+  <script src="libs/marked.min.js"></script>
+  <!-- <link rel="stylesheet" href="libs/highlight-github-dark.min.css"> -->
+  <!-- <script type="module" src="libs/highlight.min.js"></script> -->
+  <script src="libs/highlight.min.js"></script>
+  <!--
+    <script src="libs/highlight-bash.min.js"></script>
+    <script src="libs/highlight-css.min.js"></script>
+    <script src="libs/highlight-javascript.min.js"></script>
+    <script src="libs/highlight-json.min.js"></script>
+    <script src="libs/highlight-python.min.js"></script>
+    <script src="libs/highlight-sql.min.js"></script>
+    <script src="libs/highlight-xml.min.js"></script>
+  -->
+  <script src="libs/highlight-bash.min.js"></script>
+  <script src="libs/highlight-css.min.js"></script>
+  <script src="libs/highlight-javascript.min.js"></script>
+  <script src="libs/highlight-json.min.js"></script>
+  <script src="libs/highlight-python.min.js"></script>
+  <script src="libs/highlight-sql.min.js"></script>
+  <script src="libs/highlight-xml.min.js"></script>
+
+  <!-- Mermaid for diagram rendering -->
+  <script src="libs/mermaid.min.js"></script>
+
+  <!-- KaTeX for math rendering -->
+  <link rel="stylesheet" href="libs/katex.min.css">
+  <script src="libs/katex.min.js"></script>
+  <script src="libs/auto-render.min.js"></script>
+  <script src="libs/copy-tex.min.js"></script>
+
+  <!-- DOMPurify for XSS sanitization -->
+  <script src="libs/purify.min.js"></script>
+
+  <!-- Shared Markdown Renderer Module -->
+  <script src="js/markdown-renderer.js"></script>
+</head>
+
+<body>
+  <div id="app">
+    <!-- Image Viewer Modal -->
+    <div id="image-viewer">
+      <button class="close-btn" id="image-viewer-close">&times;</button>
+      <img id="image-viewer-img" src="" alt="Preview">
+    </div>
+
+    <!-- Sidebar Container -->
+    <aside id="sidebar">
+
+      <!-- Main Content Area -->
+      <div id="main-container" class="main-container">
+        <!-- Chat View 聊天助手页面-->
+        <div id="chat-view" class="view active">
+          <!-- Top Bar: Assistant selector + tool buttons -->
+          <div id="topbar">
+            <div id="current-assistant" class="current-assistant">
+              <span class="assistant-avatar" id="current-avatar"></span>
+              <!-- Assistant dropdown instead of plain name -->
+              <div class="assistant-dropdown-wrap">
+                <button id="assistant-selector-btn" class="assistant-selector-btn" title="选择助手">
+                  <span class="assistant-selector-text" id="current-name">默认助手</span>
+                  <svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor">
+                    <path d="M6 8.825c-.2 0-.4-.1-.5-.2l-3.3-3.3c-.3-.3-.3-.8 0-1.1.3-.3.8-.3 1.1 0l2.7 2.7 2.7-2.7c.3-.3.8-.3 1.1 0 .3.3.3.8 0 1.1l-3.2 3.2c-.2.2-.4.3-.6.3Z" />
+                  </svg>
+                </button>
+                <ul id="assistant-dropdown" class="assistant-dropdown-list hidden">
+                </ul>
+              </div>
+            </div>
+            <div class="topbar-tools">
+              <button id="clear-conversation-btn" class="settings-icon-btn" title="清空会话历史">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  <line x1="10" y1="9" x2="14" y2="13" />
+                  <line x1="14" y1="9" x2="10" y2="13" />
+                </svg>
+              </button>
+              <button id="settings-btn" class="settings-icon-btn" title="助手设置">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Draggable split panes: middle (messages) + bottom (controls) -->
+          <div id="split-container" class="split-container">
+            <!-- Middle: Messages Area -->
+            <div id="messages-pane" class="messages-pane">
+              <div id="messages-container">
+                <div id="messages" class="messages">
+                  <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-icon">⚡</div>
+                    <h2>欢迎使用 FlexiChat</h2>
+                    <p>请点击右侧助手，进行聊天</p>
+                    <p>若当前没有助手，请新建助手或者导入已有助手</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Drag handle between middle and bottom -->
+            <div id="split-handle" class="split-handle" title="拖动调整聊天区域大小">
+              <div class="split-handle-line"></div>
+            </div>
+
+            <!-- Bottom: Controls Area -->
+            <div id="controls-pane" class="controls-pane">
+              <!-- Expandable system prompt (hidden by default) -->
+              <div id="system-prompt-expand" class="system-prompt-expand hidden">
+                <div class="system-prompt-header">
+                  <span class="system-prompt-label">📋 系统提示词</span>
+                  <button id="toggle-prompt-content-btn" class="btn-toggle-prompt" title="折叠/展开提示词">折叠</button>
+                </div>
+                <div id="system-prompt-full" class="system-prompt-content"></div>
+              </div>
+
+              <!-- Chat toolbar: model selector + multi-turn + prompt toggle -->
+              <div class="input-top-bar">
+                <div class="input-top-left">
+                  <!-- Model Selector Dropdown -->
+                  <div class="model-dropdown-wrap">
+                    <button id="model-selector-btn" class="model-selector-btn" title="选择大模型">
+                      <span class="model-selector-icon">
+                        <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+                          <rect width="16" height="16" rx="8" fill="#0081FB" />
+                          <rect width="16" height="16" rx="8" fill="url(#gg)" />
+                          <defs>
+                            <linearGradient id="gg" x1="14" y1="2" x2="2" y2="14">
+                              <stop stop-color="#F0A3DB" />
+                              <stop offset="1" stop-color="#006AFF" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
+                      </span>
+                      <span class="model-selector-text">选择模型</span>
+                      <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
+                        <path d="M6 8.825c-.2 0-.4-.1-.5-.2l-3.3-3.3c-.3-.3-.3-.8 0-1.1.3-.3.8-.3 1.1 0l2.7 2.7 2.7-2.7c.3-.3.8-.3 1.1 0 .3.3.3.8 0 1.1l-3.2 3.2c-.2.2-.4.3-.6.3Z" />
+                      </svg>
+                    </button>
+                    <ul id="model-dropdown" class="model-dropdown-list hidden">
+                    </ul>
+                  </div>
+
+                  <!-- Action Buttons Row -->
+                  <div class="action-buttons">
+                    <!-- Multi-turn checkbox -->
+                    <label class="multi-turn-checkbox">
+                      <input type="checkbox" id="multi-turn-toggle">
+                      <span>多轮对话</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Textarea Container -->
+              <div class="textarea-container">
+                <textarea id="user-input" rows="5" placeholder=" 请勿输入及上传敏感信息 &#10; 图片可以直接 ctrl+v 粘贴 &#10;按 Enter 发送，Shift+Enter 换行"></textarea>
+                <button id="send-btn" class="send-btn" disabled title="Send">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unified Assistant Form View (New / Edit) 统一助手-新建|编辑页面-->
+        <div id="assistant-form-view" class="view hidden">
+          <div id="topbar-assistant-form">
+            <button id="assistant-form-back" class="back-btn" title="返回">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span class="settings-title" id="assistant-form-title">新建助手</span>
+          </div>
+          <div class="settings-panel">
+            <!-- Scenario -->
+            <div class="form-group">
+              <label>场景说明</label>
+              <textarea id="form-scenario" rows="3" placeholder="描述助手的用途和场景，例如：我是一个编程教学助手，专门帮助初学者学习Python基础语法"></textarea>
+            </div>
+            <div style="margin-bottom:18px;">
+              <button id="generate-prompt-btn" class="btn-generate-prompt" type="button">✨ 生成提示词</button>
+            </div>
+            <!-- Name + Icon + Color in one row -->
+            <div class="form-row form-row-3">
+              <div class="form-group">
+                <label>助手名称</label>
+                <input type="text" id="form-name" placeholder="例如：翻译助手">
+              </div>
+              <div class="form-group">
+                <label>图标</label>
+                <input type="text" id="form-icon" placeholder="🌐" maxlength="4">
+              </div>
+              <div class="form-group">
+                <label>颜色</label>
+                <input type="color" id="form-color" value="#6366f1">
+              </div>
+            </div>
+            <!-- System Prompt -->
+            <div class="form-group">
+              <label>系统提示词</label>
+              <textarea id="form-content" rows="6" placeholder="输入系统提示词"></textarea>
+            </div>
+            <!-- Welcome Message -->
+            <div class="form-group">
+              <label>欢迎语</label>
+              <input type="text" id="form-welcome" placeholder="对话开始时显示的欢迎语">
+            </div>
+            <!-- Model Select -->
+            <div class="form-group">
+              <label>选择大模型</label>
+              <select id="form-model-select">
+                <option value="">未绑定模型</option>
+              </select>
+            </div>
+            <!-- Actions -->
+            <div class="form-actions">
+              <button id="form-test-btn" class="btn-test">测试</button>
+              <button id="form-save-btn" class="btn-save">保存</button>
+              <button id="form-cancel-btn" class="btn-cancel">取消</button>
+              <button id="form-delete-btn" class="btn-delete" style="display:none;">删除</button>
+            </div>
+            <!-- Test Result -->
+            <div id="form-test-result" class="asst-test-result hidden"></div>
+          </div>
+        </div>
+
+        <!-- File Preview View markdown文件预览页面-->
+        <div id="file-preview-view" class="view hidden">
+          <div id="topbar-file-preview">
+            <button id="file-preview-back" class="back-btn" title="返回">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span class="settings-title">文件预览</span>
+          </div>
+          <div class="settings-panel" style="display:flex;flex-direction:column;gap:16px;">
+            <!-- Upload Area -->
+            <div id="file-upload-area" class="file-upload-area">
+              <input type="file" id="file-preview-input" accept=".md,.markdown,.txt" style="display:none;">
+              <label for="file-preview-input" class="file-upload-label">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">
+                  <span class="upload-title">点击或拖拽上传 Markdown 文件</span>
+                  <span class="upload-hint">支持 .md / .markdown / .txt 格式</span>
+                </div>
+              </label>
+            </div>
+            <!-- File Name Display -->
+            <div id="file-name-display" class="file-name-display hidden">
+              <span id="file-name-text" class="file-name-text"></span>
+              <button id="file-clear-btn" class="btn-file-clear" title="关闭预览">✕</button>
+            </div>
+            <!-- Markdown Content -->
+            <div id="file-preview-content" class="file-preview-content hidden"></div>
+          </div>
+        </div>
+
+        <!-- Settings View (大模型配置列表) -->
+        <div id="settings-view" class="view hidden">
+          <div id="topbar-settings">
+            <button id="settings-back" class="back-btn" title="返回">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span class="settings-title">大模型配置</span>
+          </div>
+          <div class="settings-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <h3 style="margin: 0;">模型列表</h3>
+              <div style="display: flex; gap: 8px;">
+                <button id="clear-models-btn" class="btn-clear-models">清空模型</button>
+                <button id="add-model-btn" class="btn-add-model">+ 新增模型</button>                
+              </div>
+            </div>
+            <div style="margin-bottom: 16px; display: flex; gap: 8px;">
+               <label for="import-models-input" class="btn-save" style="flex: 1; text-align: center; cursor: pointer; margin: 0;">导入模型配置
+                <input type="file" id="import-models-input" accept=".json" style="display:none;">
+              </label>
+              <button id="export-models-btn" class="btn-test" style="flex: 1; text-align: center;">导出模型配置</button>
+            </div>
+            <p class="form-hint">导出/导入所有大模型的名称、接口地址、密钥等配置信息，以 JSON 格式保存</p>
+            <div id="model-list" class="model-list"></div>
+          </div>
+        </div>
+
+        <!-- Model(大模型配置) Edit Modal -->
+        <div id="model-modal" class="modal hidden">
+          <div class="modal-overlay" id="model-modal-overlay"></div>
+          <div class="modal-content">
+            <h2 id="model-modal-title">新增模型</h2>
+            <div class="form-group">
+              <label>显示名称</label>
+              <input type="text" id="model-display-name-input" placeholder="例如：Agnes Flash">
+            </div>
+            <div class="form-group">
+              <label>模型名称（发送给 API）</label>
+              <input type="text" id="model-name-input" placeholder="例如：agnes-2.0-flash">
+            </div>
+            <div class="form-group">
+              <label>BaseUrl</label>
+              <input type="url" id="model-url-input" placeholder="https://api.example.com/v1/chat/completions">
+            </div>
+            <div class="form-group">
+              <label>API Key</label>
+              <div class="input-with-icon">
+                <input type="password" id="model-key-input" placeholder="输入 API Key">
+                <button id="toggle-model-key-vis" class="eye-btn" title="显示/隐藏">👁</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>最大回复长度 (max_tokens)</label>
+              <input type="number" id="model-tokens-input" placeholder="4096" min="256" max="131072" value="4096">
+              <p class="form-hint" style="margin-top:4px;font-size:11px;color:var(--main-muted);">超出此 token 数后回复将被截断。设为空则使用默认值 4096</p>
+            </div>
+            <div class="modal-actions">
+              <button id="test-model-btn" class="btn-test">测试</button>
+              <button id="cancel-model-modal-btn" class="btn-cancel">取消</button>
+              <button id="delete-model-btn" class="btn-delete hidden">删除</button>
+              <button id="save-model-btn" class="btn-save">保存</button>
+            </div>
+            <div id="model-test-result" class="model-test-result hidden"></div>
+          </div>
+        </div>
+
+        
+        <!-- Copyright View -->
+        <div id="copyright-view" class="view hidden">
+          <div id="topbar-copyright">
+            <button id="copyright-back" class="back-btn" title="返回">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span class="settings-title">版权详情</span>
+          </div>
+          <div class="settings-panel">
+            <h3>基础设置</h3>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="markdown-render-toggle">
+                <span>AI 回复启用 Markdown 渲染</span>
+              </label>
+              <p class="form-hint">开启后 AI 回复将渲染为富文本（代码高亮、表格、Mermaid 图表等）；关闭则显示原始文本。</p>
+            </div>
+            <div class="form-group">
+              <label class="input-label" style="display:flex;align-items:center;gap:8px;">
+                <span style="white-space:nowrap;">多轮会话最大轮数N：</span>
+                <input type="number" id="multi-turn-max-rounds" min="1" max="100" value="10" style="width:72px;padding:3px 6px;border:1px solid var(--main-border);border-radius:4px;font-size:12px;">
+              </label>
+              <p class="form-hint">启用多轮会话时，每次请求最多携带最近 N 轮对话（每轮含 1 条用户消息 + 1 条助手回复，共 N × 2 条消息）。</p>
+            </div>
+            <div class="form-group">
+              <label class="input-label">多轮会话压缩模式</label>
+              <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+                <label class="checkbox-label" style="font-weight:normal;">
+                  <input type="radio" name="compression-mode" value="block" checked>
+                  <span>块压缩（固定每N轮触发一次）</span>
+                </label>
+                <label class="checkbox-label" style="font-weight:normal;">
+                  <input type="radio" name="compression-mode" value="each_request">
+                  <span>逐轮压缩</span>
+                  <span id="compression-token-ratio-group" style="display:none;font-size:12px;color:var(--text-secondary);margin-left:6px;white-space:nowrap;">
+                    Token阈值
+                    <input type="number" id="compression-token-ratio" min="0.50" max="1.00" step="0.05" value="0.90" style="width:58px;padding:2px 4px;border:1px solid var(--main-border);border-radius:4px;font-size:11px;margin-left:3px;">
+                  </span>
+                  <span>（每攒N轮会话压缩一次。若超过模型max_tokens该阈值比例，则提前压缩）</span>
+                </label>
+              </div>
+              <p class="form-hint" id="compression-mode-hint">每 N 轮压缩一次历史对话，保留前 N 轮摘要 + 后续增量原始消息。</p>
+            </div>
+            <hr class="divider">
+            <h3>助手配置</h3>
+            <div class="form-group">
+              <div class="form-row assistant-config-row">
+                <label for="import-assistants-input" class="btn-test" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0;">
+                  导入助手配置
+                  <input type="file" id="import-assistants-input" accept=".json" style="display:none;">
+                </label>
+                <button id="export-assistants-btn" class="btn-save" style="flex:1;">导出助手配置</button>
+                <button id="clear-assistants-btn" class="btn-delete" style="flex:1;white-space:nowrap;">🗑 清空助手</button>
+              </div>
+              <p class="form-hint">导出/导入所有助手的名称、图标、提示词、欢迎语、默认大模型、场景说明等完整配置（不含模型具体信息）</p>
+            </div> 
+            <hr class="divider">
+            <h3>插件详情</h3>
+            <div class="copyright-info">
+              <p><strong>项目名称：</strong>FlexiChat 助手</p>
+              <p><strong>版本：</strong>1.0.0</p>
+              <p><strong>描述：</strong>基于 OpenAI 协议的大模型 AI 助手 Chrome 插件</p>
+              <p><strong>功能：</strong>翻译、扩写、缩写、图片表格识别等</p>
+              <p><strong>扩展性：</strong>支持自定义助手，随时添加新功能</p>
+              <p><strong>作者：</strong>piaolingzxh@qq.com</p>
+              <hr class="divider">
+              <h4>技术栈</h4>
+              <p>Chrome Extension Manifest V3 / Vanilla JS / CSS3</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Assistant Navigation Bar (~48px) -->
+      <nav id="assistant-nav">
+        <div id="nav-items" class="nav-items">
+          <div class="nav-item active" data-index="0" title="聊天助手">
+            <div class="nav-icon">⚡</div>
+            <div class="nav-label">聊天助手</div>
+          </div>
+        </div>
+        
+        <button id="add-assistant-btn" class="add-nav-btn" title="新建助手">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+        <button id="file-preview-btn" class="add-nav-btn" title="文件预览">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+        </button>
+        <button id="model-settings-btn" class="add-nav-btn" title="大模型配置">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42 1.42" />
+          </svg>
+        </button>
+        <button id="copyright-btn" class="add-nav-btn" title="版权详情">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <text x="12" y="16" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">©</text>
+          </svg>
+        </button>
+      </nav>
+    </aside>
+  </div>
+  <!-- Module scripts loaded in dependency order -->
+  <script src="js/dom.js"></script>
+  <script src="js/shared.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/assistants.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/file-preview.js"></script>
+  <script src="js/messages.js"></script>
+  <script src="sidebar.js"></script>
+</body>
+
+</html>

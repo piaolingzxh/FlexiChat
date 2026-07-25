@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "FlexiChatAssistant【灵犀AI聊天助手】",
+  "version": "1.0.0",
+  "description": "基于 OpenAI 协议的大模型 AI 助手 Chrome 插件，支持翻译、扩写、缩写、图片表格识别等功能，可自定义助手。",
+  "author": "piaolingzxh",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "clipboardRead"
+  ],
+  
+ "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_icon": {
+      "16": "images/icon161.png",
+      "48": "images/icon481.png",
+      "128": "images/icon1281.png"
+    },
+    "default_title": "打开灵犀AI聊天助手"
+  },
+  "icons": {
+    "16": "images/icon161.png",
+    "48": "images/icon481.png",
+    "128": "images/icon1281.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidebar.html"
+  }
+}
