@@ -1799,6 +1799,38 @@ body {
   text-overflow: ellipsis;
 }
 
+.model-item-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-item-latency {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.model-item-latency.success {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+}
+
+.model-item-latency.error {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.1);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-item-latency.testing {
+  color: #6b7280;
+  background: rgba(107, 114, 128, 0.1);
+}
+
 .model-item-actions {
   display: flex;
   gap: 6px;
@@ -1824,6 +1856,12 @@ body {
   background: var(--main-hover);
   color: var(--main-fg);
   border-color: var(--accent);
+}
+
+.model-item-btn.test:hover {
+  background: rgba(22, 163, 74, 0.1);
+  color: #16a34a;
+  border-color: #16a34a;
 }
 
 .model-item-btn.delete:hover {

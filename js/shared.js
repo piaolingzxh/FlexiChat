@@ -110,6 +110,40 @@ function callApiViaBackground(url, method, headers, body) {
  * @param {string} modelName - 模型名称
  * @param {HTMLElement} resultEl - 结果显示元素
  */
+/**
+ * 测试 API 连接并返回耗时（ms）
+ * @param {string} baseUrl - API 地址
+ * @param {string} apiKey - API Key
+ * @param {string} modelName - 模型名称
+ * @returns {Promise<{success: boolean, latencyMs: number, error?: string}>}
+ */
+async function testConnectionLatency(baseUrl, apiKey, modelName) {
+  const startTime = performance.now();
+  try {
+    const data = await callApiViaBackground(
+      baseUrl,
+      'POST',
+      {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      {
+        model: modelName,
+        messages: [{ role: 'user', content: '你好' }],
+        max_tokens: 50
+      }
+    );
+    const elapsed = performance.now() - startTime;
+    if (data.choices?.[0]?.message?.content) {
+      return { success: true, latencyMs: Math.round(elapsed) };
+    }
+    return { success: true, latencyMs: Math.round(elapsed) };
+  } catch (err) {
+    const elapsed = performance.now() - startTime;
+    return { success: false, latencyMs: Math.round(elapsed), error: err.message };
+  }
+}
+
 async function testConnection(baseUrl, apiKey, modelName, resultEl) {
   if (!resultEl) return;
   resultEl.classList.remove('hidden');

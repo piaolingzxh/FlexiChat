@@ -348,6 +348,11 @@ function bindModelModalEvents() {
   if (DOM.clearModelsBtn) {
     DOM.clearModelsBtn.addEventListener('click', clearAllModels);
   }
+
+  // Test all models
+  if (DOM.testAllModelsBtn) {
+    DOM.testAllModelsBtn.addEventListener('click', testAllModels);
+  }
 }
 
 /**

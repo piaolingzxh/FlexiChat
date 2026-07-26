@@ -44,6 +44,7 @@ function cacheDOM() {
   DOM.modelTestResult = document.getElementById('model-test-result');
   DOM.modelTokensInput = document.getElementById('model-tokens-input');
   DOM.addModelBtn = document.getElementById('add-model-btn');
+  DOM.testAllModelsBtn = document.getElementById('test-all-models-btn');
   DOM.clearModelsBtn = document.getElementById('clear-models-btn');
   DOM.modelListContainer = document.getElementById('model-list');
   DOM.copyrightBack = document.getElementById('copyright-back');

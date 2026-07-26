@@ -100,23 +100,47 @@ function renderModelList() {
   modelList.forEach((m, index) => {
     const item = document.createElement('div');
     item.className = 'model-item';
+    item.dataset.index = index;
     
     const info = document.createElement('div');
     info.className = 'model-item-info';
     
-    const nameEl = document.createElement('div');
+    const nameRow = document.createElement('div');
+    nameRow.className = 'model-item-name-row';
+    
+    const nameEl = document.createElement('span');
     nameEl.className = 'model-item-name';
     nameEl.textContent = m.displayName;
+    
+    const latencyEl = document.createElement('span');
+    latencyEl.className = 'model-item-latency';
+    latencyEl.id = 'latency-' + index;
+    if (m.latencyMs !== undefined && m.latencyMs !== null) {
+      latencyEl.textContent = m.latencyMs < 0 ? '❌ ' + (-m.latencyMs) + 'ms' : '✅ ' + m.latencyMs + 'ms';
+      latencyEl.className = 'model-item-latency ' + (m.latencyMs < 0 ? 'error' : 'success');
+      if (m.latencyMs < 0 && m.latencyError) {
+        latencyEl.title = m.latencyError;
+      }
+    }
+    
+    nameRow.appendChild(nameEl);
+    nameRow.appendChild(latencyEl);
     
     const urlEl = document.createElement('div');
     urlEl.className = 'model-item-url';
     urlEl.textContent = m.baseUrl;
     
-    info.appendChild(nameEl);
+    info.appendChild(nameRow);
     info.appendChild(urlEl);
     
     const actions = document.createElement('div');
     actions.className = 'model-item-actions';
+    
+    const testBtn = document.createElement('button');
+    testBtn.className = 'model-item-btn test';
+    testBtn.textContent = '▶';
+    testBtn.title = '测试';
+    testBtn.addEventListener('click', () => testSingleModel(index));
     
     const copyBtn = document.createElement('button');
     copyBtn.className = 'model-item-btn';
@@ -136,6 +160,7 @@ function renderModelList() {
     deleteBtn.title = '删除';
     deleteBtn.addEventListener('click', () => deleteModel(index));
     
+    actions.appendChild(testBtn);
     actions.appendChild(copyBtn);
     actions.appendChild(editBtn);
     actions.appendChild(deleteBtn);
@@ -144,6 +169,83 @@ function renderModelList() {
     item.appendChild(actions);
     DOM.modelListContainer.appendChild(item);
   });
+}
+
+/**
+ * 测试单个模型（从列表按钮触发）
+ */
+async function testSingleModel(index) {
+  const m = modelList[index];
+  if (!m) return;
+  
+  const latencyEl = document.getElementById('latency-' + index);
+  if (latencyEl) {
+    latencyEl.textContent = '⏳ 测试中...';
+    latencyEl.className = 'model-item-latency testing';
+  }
+  
+  const result = await testConnectionLatency(m.baseUrl, m.apiKey, m.modelName);
+  
+  if (result.success) {
+    modelList[index].latencyMs = result.latencyMs;
+    if (latencyEl) {
+      latencyEl.textContent = '✅ ' + result.latencyMs + 'ms';
+      latencyEl.className = 'model-item-latency success';
+    }
+  } else {
+    modelList[index].latencyMs = -1; // 失败标记
+    modelList[index].latencyError = result.error || '测试失败';
+    if (latencyEl) {
+      latencyEl.textContent = '❌ 测试失败';
+      latencyEl.className = 'model-item-latency error';
+      latencyEl.title = modelList[index].latencyError;
+    }
+  }
+}
+
+/**
+ * 测试列表中所有模型
+ */
+async function testAllModels() {
+  if (modelList.length === 0) {
+    showStatus('暂无模型可测试', 'error');
+    return;
+  }
+  
+  DOM.testAllModelsBtn.disabled = true;
+  DOM.testAllModelsBtn.textContent = '⏳ 测试全部中...';
+  
+  for (let i = 0; i < modelList.length; i++) {
+    const latencyEl = document.getElementById('latency-' + i);
+    if (latencyEl) {
+      latencyEl.textContent = '⏳ 测试中...';
+      latencyEl.className = 'model-item-latency testing';
+    }
+    
+    const result = await testConnectionLatency(modelList[i].baseUrl, modelList[i].apiKey, modelList[i].modelName);
+    
+    if (result.success) {
+      modelList[i].latencyMs = result.latencyMs;
+      if (latencyEl) {
+        latencyEl.textContent = '✅ ' + result.latencyMs + 'ms';
+        latencyEl.className = 'model-item-latency success';
+      }
+    } else {
+      modelList[i].latencyMs = -1;
+      modelList[i].latencyError = result.error || '测试失败';
+      if (latencyEl) {
+        latencyEl.textContent = '❌ 测试失败';
+        latencyEl.className = 'model-item-latency error';
+        latencyEl.title = modelList[i].latencyError;
+      }
+    }
+  }
+  
+  DOM.testAllModelsBtn.disabled = false;
+  DOM.testAllModelsBtn.textContent = '测试全部';
+  
+  const successCount = modelList.filter(m => m.latencyMs && m.latencyMs > 0).length;
+  showStatus('测试完成：' + successCount + '/' + modelList.length + ' 个模型成功', 'info');
 }
 
 /**
